@@ -1,0 +1,237 @@
+<div class="container" style="padding: 20px; max-width: 800px; margin: 0 auto;">
+  @if (auth.grant().isAdmin) 
+  {
+    <h2>Notifiche di Sistema</h2>
+    <p class="subtitle">Gestisci le notifiche in sospeso.</p>
+
+    @if (msg()) {
+      <div class="alert-error" style="color: red; margin-bottom: 15px;">{{ msg() }}</div>
+    }
+
+    @if (notifiche().length === 0) 
+    {
+      <div class="empty-state" style="margin-top: 20px;">
+        <p>Non ci sono nuove notifiche da leggere.</p>
+      </div>
+    } 
+    @else 
+    {
+      <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+        @for (n of notifiche(); track n.idNotifica) {
+          <mat-card class="notification-card">
+            <mat-card-content style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: gray;">
+                  <strong>Data:</strong> {{ n.dataCreazione | date:'short' }}
+                </p>
+                <p style="margin: 0; font-size: 1rem;">
+                  <strong>Richiesta ricevuta dall'utente ID:</strong> {{ estraiIdUtente(n.messaggio) }}
+                </p>
+                <p style="margin: 0; font-size: 1rem;">
+                  <strong>Tipo di richiesta:</strong> {{ estraiTipo(n.messaggio) }}
+                </p>
+                @if (estraiTipo(n.messaggio).includes('Rimuovere prodotto')) {
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>ID Prodotto:</strong> {{ estraiIdProdotto(n.messaggio) }}
+                  </p>
+                }
+                @if (estraiTipo(n.messaggio).includes('Creare sconto')) {
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>ID Prodotto:</strong> {{ estraiIdProdotto(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Percentuale Sconto:</strong> {{ estraiSconto(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Data Inizio:</strong> {{ estraiDataInizio(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Data Fine:</strong> {{ estraiDataFine(n.messaggio) }}
+                  </p>
+                }
+                <p style="margin: 0; font-size: 1rem;">
+                  <strong>Messaggio:</strong> {{ estraiTesto(n.messaggio) }}
+                </p>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button mat-flat-button class="btn-accetta" (click)="accettaRichiesta(n.idNotifica)">
+                  Accetta
+                </button>
+                <button mat-flat-button class="btn-rifiuta" (click)="rifiutaRichiesta(n.idNotifica)">
+                  Rifiuta
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    }
+  } 
+  @else 
+  {
+    @if (auth.grant().isVenditore && stockAlerts().length > 0) {
+      <h2>⚠️ Avvisi di Magazzino</h2>
+      <p class="subtitle">Prodotti in esaurimento che richiedono la tua attenzione.</p>
+      <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px; margin-bottom: 40px;">
+        @for (alert of stockAlerts(); track alert.idNotifica) {
+          <mat-card class="notification-card" style="border-left: 5px solid #ff9800;">
+            <mat-card-content style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: gray;">
+                  <strong>Data:</strong> {{ alert.dataCreazione | date:'short' }}
+                </p>
+                <p style="margin: 0; font-size: 1rem; color: #d32f2f; font-weight: 500;">
+                  {{ alert.messaggio }}
+                </p>
+              </div>
+              <div>
+                <button mat-flat-button color="primary" (click)="segnaStockComeLetto(alert.idNotifica)">
+                  Letto
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+      <hr style="margin: 40px 0; border: 0; border-top: 1px solid #ddd;">
+    }
+    <h2>Invia richiesta all'Admin</h2>
+    <p class="subtitle">Compila il modulo sottostante per inoltrare la tua richiesta.</p>
+
+    @if (msg()) 
+    {
+      <div style="color: red; margin-bottom: 15px;">{{ msg() }}</div>
+    }
+    @if (successMsg()) 
+    {
+      <div style="color: green; margin-bottom: 15px;">{{ successMsg() }}</div>
+    }
+
+    <form [formGroup]="richiestaForm" (ngSubmit)="inviaRichiesta()" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+      <mat-form-field appearance="outline" style="width: 100%;">
+        <mat-label>Tipo di richiesta</mat-label>
+        <mat-select formControlName="tipoRichiesta">
+          @if(auth.grant().isVenditore)
+          {
+            <mat-option value="Rimuovere prodotto">Vorrei rimuovere un prodotto</mat-option>
+            <mat-option value="Creare sconto">Vorrei creare uno sconto</mat-option>
+          }
+          @else
+          {
+            <mat-option value="Diventare Admin">Vorrei diventare admin</mat-option>
+            <mat-option value="Diventare Venditore">Vorrei diventare venditore</mat-option>
+          }
+          <mat-option value="Altro">Altro</mat-option>
+        </mat-select>
+        @if (richiestaForm.get('tipoRichiesta')?.hasError('required') && richiestaForm.get('tipoRichiesta')?.touched) {
+          <mat-error>Seleziona un tipo di richiesta</mat-error>
+        }
+      </mat-form-field>
+      @if (richiestaForm.get('tipoRichiesta')?.value === 'Rimuovere prodotto'
+                || richiestaForm.get('tipoRichiesta')?.value === 'Creare sconto') {
+        <mat-form-field appearance="outline" style="width: 100%;">
+          <mat-label>Seleziona ID Prodotto</mat-label>
+          <mat-select formControlName="prodottoId">
+            @for (prod of prodottiList(); track prod.idProdotto) {
+              <mat-option [value]="prod.idProdotto">ID: {{ prod.idProdotto }} - {{ prod.descrizione }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>Campo obbligatorio</mat-error>
+        </mat-form-field>
+      }
+      @if (richiestaForm.get('tipoRichiesta')?.value === 'Creare sconto') {
+        <mat-form-field appearance="outline" style="width: 100%;">
+          <mat-label>Percentuale sconto</mat-label>
+          <input matInput type="number" formControlName="valoreSconto" placeholder="Es. 20">
+          <mat-error>Inserisci un valore valido</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" style="width: 100%;">
+          <mat-label>Data Inizio</mat-label>
+          <input matInput [matDatepicker]="pickerInizio" [min]="minDate" formControlName="dataInizio" placeholder="gg/mm/aaaa">
+          <mat-datepicker-toggle matIconSuffix [for]="pickerInizio"></mat-datepicker-toggle>
+          <mat-datepicker #pickerInizio></mat-datepicker>
+          <mat-error>Inserisci una data valida</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" style="width: 100%;">
+          <mat-label>Data Fine</mat-label>
+          <input matInput [matDatepicker]="pickerFine" [min]="richiestaForm.get('dataInizio')?.value" formControlName="dataFine" placeholder="gg/mm/aaaa">
+          <mat-datepicker-toggle matIconSuffix [for]="pickerFine"></mat-datepicker-toggle>
+          <mat-datepicker #pickerFine></mat-datepicker>
+          <mat-error>Inserisci una data valida</mat-error>
+        </mat-form-field>
+      }
+      <mat-form-field appearance="outline" style="width: 100%;">
+        <mat-label>Messaggio di richiesta</mat-label>
+        <textarea matInput formControlName="messaggio" rows="5" placeholder="Scrivi qui i dettagli della tua richiesta..."></textarea>
+        @if (richiestaForm.get('messaggio')?.hasError('required') && richiestaForm.get('messaggio')?.touched) {
+          <mat-error>Il messaggio è obbligatorio</mat-error>
+        }
+      </mat-form-field>
+      <div>
+        <button mat-flat-button color="primary" type="submit" [disabled]="richiestaForm.invalid">
+          INVIA RICHIESTA
+        </button>
+      </div>
+    </form>
+    <hr style="margin: 40px 0; border: 0; border-top: 1px solid #ddd;">
+
+    <h2>Le tue richieste inviate</h2>
+    <p class="subtitle">Monitora lo stato delle richieste che hai inoltrato.</p>
+    @if (notifiche().length === 0) 
+    {
+      <div class="empty-state" style="margin-top: 20px;">
+        <p style="color: gray;">Non hai ancora inviato nessuna richiesta.</p>
+      </div>
+    } 
+    @else 
+    {
+      <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+        @for (n of notifiche(); track n.idNotifica) {
+          <mat-card class="notification-card">
+            <mat-card-content style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: gray;">
+                  <strong>Data:</strong> {{ n.dataCreazione | date:'short' }}
+                </p>
+                <p style="margin: 0; font-size: 1rem;">
+                  <strong>Tipo:</strong> {{ estraiTipo(n.messaggio) }}
+                </p>
+                @if (estraiTipo(n.messaggio).includes('Rimuovere prodotto')) {
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>ID Prodotto:</strong> {{ estraiIdProdotto(n.messaggio) }}
+                  </p>
+                }
+                @if (estraiTipo(n.messaggio).includes('Creare sconto')) {
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>ID Prodotto:</strong> {{ estraiIdProdotto(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Percentuale Sconto:</strong> {{ estraiSconto(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Data Inizio:</strong> {{ estraiDataInizio(n.messaggio) }}
+                  </p>
+                  <p style="margin: 0; font-size: 1rem;">
+                    <strong>Data Fine:</strong> {{ estraiDataFine(n.messaggio) }}
+                  </p>
+                }
+                <p style="margin: 0; font-size: 1rem;">
+                  <strong>Messaggio:</strong> {{ estraiTesto(n.messaggio) }}
+                </p>
+              </div>
+              <div>
+                <span class="badge" [ngClass]="{
+                  'bg-warning text-dark': n.statoNotifica?.statoNotifica === 'IN ATTESA',
+                  'bg-success': n.statoNotifica?.statoNotifica === 'ACCETTATA',
+                  'bg-danger': n.statoNotifica?.statoNotifica === 'RIFIUTATA'
+                }" style="padding: 6px 12px; border-radius: 4px; font-weight: bold; font-size: 0.85rem;">
+                  {{ n.statoNotifica?.statoNotifica }}
+                </span>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    }
+  }
+</div>
