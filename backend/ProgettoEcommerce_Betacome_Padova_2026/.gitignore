@@ -1,0 +1,45 @@
+target/
+*.jar
+*.war
+*.ear
+
+# Logs
+*.log
+logs/
+
+# Spring Boot
+application-local.properties
+application-dev.properties
+
+.mvn/
+mvnw
+mvnw.cmd
+
+.gradle/
+build/
+
+.project
+.classpath
+.settings/
+bin/
+
+node_modules/
+dist/
+coverage/
+uploads/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Angular specific
+.angular/
+
+.env
+*.env
+
+*.db
+*.sqlite
+.DS_Store
+*.bak
+*.swp
